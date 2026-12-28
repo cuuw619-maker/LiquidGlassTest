@@ -18,7 +18,7 @@ tasks.named("preBuild").configure {
 
 android {
     namespace = "com.cuuw619.liquidglasstest"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.cuuw619.liquidglasstest"
