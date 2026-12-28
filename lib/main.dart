@@ -596,7 +596,9 @@ class _GlassLabScreenState extends State<GlassLabScreen> {
 }
 
 class _Backdrop extends StatelessWidget {
-  const _Backdrop();
+  const _Backdrop({required this.scene});
+
+  final int scene;
 
   @override
   Widget build(BuildContext context) {
@@ -605,7 +607,7 @@ class _Backdrop extends StatelessWidget {
       children: [
         AnimatedContainer(
           duration: const Duration(milliseconds: 450),
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
