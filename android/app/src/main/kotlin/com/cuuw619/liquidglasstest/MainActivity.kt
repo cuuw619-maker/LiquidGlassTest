@@ -21,7 +21,10 @@ class MainActivity : FlutterActivity() {
 
         flutterEngine.platformViewsController.registry.registerViewFactory(
             "liquid_glass/native_view",
-            LiquidGlassFactory(\n                onCreated = { id, view -> glassViews[id] = view },\n                onDisposed = { id -> glassViews.remove(id) }\n            )
+            LiquidGlassFactory(
+                onCreated = { id, view -> glassViews[id] = view },
+                onDisposed = { id -> glassViews.remove(id) }
+            )
         )
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "liquid_glass/controls")
@@ -63,7 +66,8 @@ class MainActivity : FlutterActivity() {
 }
 
 private class LiquidGlassFactory(
-    private val onCreated: (Int, LiquidGlassView) -> Unit
+    private val onCreated: (Int, LiquidGlassView) -> Unit,
+    private val onDisposed: (Int) -> Unit
 ) : PlatformViewFactory(StandardMessageCodec.INSTANCE) {
     override fun create(context: Context, viewId: Int, args: Any?): PlatformView {
         val values = args as? Map<*, *> ?: emptyMap<Any, Any>()
@@ -98,7 +102,9 @@ private class LiquidGlassFactory(
         onCreated(viewId, glass)
         return object : PlatformView {
             override fun getView(): View = glass
-            override fun dispose() { onDisposed(viewId) }
+            override fun dispose() {
+                onDisposed(viewId)
+            }
         }
     }
 }
