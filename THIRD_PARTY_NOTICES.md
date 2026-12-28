@@ -2,9 +2,29 @@
 
 ## LiquidGlass for Android
 
-This application uses the LiquidGlass Android library by QWEA0:
+This application uses the LiquidGlass Android library by pandadog / QWEA0:
 https://github.com/QWEA0/Liquid-Glass-Android
 
-The library is distributed under the MIT License. Its original source and license remain the property of their respective authors. The app consumes the published `com.github.QWEA0:liquidglass:2.0.11` artifact from JitPack.
+The app consumes the published `com.github.QWEA0:liquidglass:v2.0.11` artifact from JitPack. The upstream library is licensed under the MIT License.
 
-Copyright (c) QWEA0. See the upstream repository's LICENSE file for the complete license text.
+MIT License
+
+Copyright (c) 2025-2026 pandadog
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
