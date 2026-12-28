@@ -1,237 +1,318 @@
 package com.cuuw619.liquidglasstest
 
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.SeekBar
+import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.launch
+import androidx.compose.ui.viewinterop.AndroidView
+import com.example.liquidglass.GlassMaterial
+import com.example.liquidglass.LiquidGlassView
+import kotlin.math.roundToInt
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { LiquidGlassApp() }
-    }
-}
-
-@Composable
-private fun LiquidGlassApp() {
-    Box(Modifier.fillMaxSize()) {
-        LiquidBackground()
-        Column(
-            Modifier.fillMaxSize().padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            androidx.compose.material3.Text(
-                "Liquid Glass",
-                color = Color.White.copy(.94f),
-                fontSize = 31.sp,
-                fontWeight = FontWeight.SemiBold
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        setContent {
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { LiquidGlassPlayground(it) }
             )
-            Spacer(Modifier.height(8.dp))
-            androidx.compose.material3.Text(
-                "Depth • refraction • light",
-                color = Color.White.copy(.55f),
-                fontSize = 14.sp
-            )
-            Spacer(Modifier.height(34.dp))
-            LiquidGlassButton()
-            Spacer(Modifier.height(22.dp))
-            GlassCard()
         }
     }
 }
 
-@Composable
-private fun LiquidBackground() {
-    val phase by rememberInfiniteTransitionCompat()
-    Box(Modifier.fillMaxSize()) {
-        Image(
-            painter = painterResource(id = R.drawable.wallpaper),
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop
-        )
-        Canvas(Modifier.fillMaxSize()) {
-            drawRect(Color.Black.copy(alpha = .08f))
-            val glowX = size.width * (.22f + phase * .12f)
-            val glowY = size.height * (.18f + phase * .06f)
-            drawCircle(
-                brush = Brush.radialGradient(
-                    listOf(Color.White.copy(.10f), Color.Transparent),
-                    radius = size.minDimension * .58f
-                ),
-                radius = size.minDimension * .58f,
-                center = Offset(glowX, glowY)
-            )
-            repeat(6) { i ->
-                val y = size.height * (i + 1) / 7f
-                drawLine(
-                    Color.White.copy(.018f),
-                    Offset(0f, y),
-                    Offset(size.width, y - 70f),
-                    1f
-                )
+private class LiquidGlassPlayground(context: Context) : FrameLayout(context) {
+    private val density = resources.displayMetrics.density
+    private val lensViews = mutableListOf<LiquidGlassView>()
+    private var refraction = 160f
+    private var dispersion = 16
+    private var bevel = 48f
+
+    private fun dp(value: Int): Int = (value * density).roundToInt()
+
+    init {
+        clipChildren = false
+        clipToPadding = false
+        setBackgroundColor(Color.rgb(15, 20, 38))
+
+        addView(ImageViewCompat.wallpaper(context), LayoutParams(
+            LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT
+        ))
+        addView(BackdropDetails(context), LayoutParams(
+            LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT
+        ))
+
+        addHeader()
+        addHeroPanel()
+        addControlPanel()
+        addFloatingLens()
+        addFooter()
+    }
+
+    private fun addHeader() {
+        val header = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(54), dp(24), 0)
+        }
+        header.addView(label("LIQUID GLASS LAB", 11f, 0xCCFFFFFF.toInt(), true))
+        header.addView(label("Оптика, которую можно потрогать", 25f, Color.WHITE, true).apply {
+            setPadding(0, dp(7), 0, 0)
+        })
+        header.addView(label("Живая демонстрация SDF-преломления", 13f, 0xCCFFFFFF.toInt(), false).apply {
+            setPadding(0, dp(5), 0, 0)
+        })
+        addView(header, LayoutParams(LayoutParams.MATCH_PARENT, dp(145), Gravity.TOP))
+    }
+
+    private fun addHeroPanel() {
+        val glass = createGlass(30, 208)
+        val content = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(22), dp(18), dp(22), dp(18))
+        }
+        content.addView(label("LIVE REFRACTION", 11f, 0xD9FFFFFF.toInt(), true))
+        content.addView(label("Стеклянная линза", 23f, Color.WHITE, true).apply {
+            setPadding(0, dp(8), 0, dp(5))
+        })
+        content.addView(label(
+            "Перемещай устройство или меняй параметры ниже. Свет, цвет и детали фона проходят через настоящую линзу.",
+            13f, 0xE6FFFFFF.toInt(), false
+        ))
+        content.addView(label("SDF  •  DISPERSION  •  SPECULAR", 10f, 0xCCFFFFFF.toInt(), true).apply {
+            setPadding(0, dp(14), 0, 0)
+        })
+        glass.addView(content, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(glass, LayoutParams(LayoutParams.MATCH_PARENT, dp(208), Gravity.TOP).apply {
+            setMargins(dp(20), dp(170), dp(20), 0)
+        })
+    }
+
+    private fun addControlPanel() {
+        val glass = createGlass(24, 292)
+        val panel = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(17), dp(20), dp(12))
+        }
+        panel.addView(label("ПАРАМЕТРЫ ЛИНЗЫ", 11f, 0xD9FFFFFF.toInt(), true))
+        panel.addView(label("Настрой эффект в реальном времени", 16f, Color.WHITE, true).apply {
+            setPadding(0, dp(5), 0, dp(8))
+        })
+        panel.addView(parameter("Высота преломления", 0, 300, refraction.roundToInt()) {
+            refraction = it.toFloat()
+            lensViews.forEach { lens -> lens.refractionHeight = refraction }
+        })
+        panel.addView(parameter("Цветовая дисперсия", 0, 40, dispersion) {
+            dispersion = it
+            lensViews.forEach { lens -> lens.dispersionStrength = dispersion / 100f }
+        })
+        panel.addView(parameter("Толщина края", 2, 100, bevel.roundToInt()) {
+            bevel = it.toFloat()
+            lensViews.forEach { lens -> lens.bevelWidth = bevel }
+        })
+        panel.addView(label("Переключатели и материалы", 12f, 0xE6FFFFFF.toInt(), true).apply {
+            setPadding(0, dp(5), 0, dp(7))
+        })
+        panel.addView(toggleRow("Физические блики датчика", true) { enabled ->
+            lensViews.forEach { it.enableSensorHighlight = enabled }
+        })
+        panel.addView(toggleRow("Адаптивный оттенок", true) { enabled ->
+            lensViews.forEach { it.enableAdaptiveTint = enabled }
+        })
+        glass.addView(panel, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(glass, LayoutParams(LayoutParams.MATCH_PARENT, dp(292), Gravity.TOP).apply {
+            setMargins(dp(20), dp(398), dp(20), 0)
+        })
+    }
+
+    private fun addFloatingLens() {
+        val glass = createGlass(999, 58)
+        val text = label("✦  DRAG THE GLASS", 12f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER
+        }
+        glass.addView(text, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        val params = LayoutParams(dp(190), dp(58), Gravity.TOP or Gravity.END).apply {
+            setMargins(0, dp(112), dp(22), 0)
+        }
+        addView(glass, params)
+
+        var downX = 0f
+        var downY = 0f
+        var startX = 0f
+        var startY = 0f
+        glass.setOnTouchListener { view, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = event.rawX
+                    downY = event.rawY
+                    startX = view.x
+                    startY = view.y
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    view.x = (startX + event.rawX - downX).coerceIn(0f, (width - view.width).toFloat())
+                    view.y = (startY + event.rawY - downY).coerceIn(0f, (height - view.height).toFloat())
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    view.performClick()
+                    true
+                }
+                else -> true
             }
         }
     }
-}
 
-@Composable
-private fun rememberInfiniteTransitionCompat(): State<Float> {
-    val transition = rememberInfiniteTransition(label = "wallpaper")
-    return transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-            animation = tween(12000),
-            repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
-        ),
-        label = "wallpaperPhase"
-    )
-}
-
-@Composable
-private fun LiquidGlassButton() {
-    var pressed by remember { mutableStateOf(false) }
-    val scale = remember { Animatable(1f) }
-    val shine = remember { Animatable(0f) }
-    LaunchedEffect(pressed) {
-        launch {
-            scale.animateTo(
-                if (pressed) .955f else 1f,
-                tween(180, easing = FastOutSlowInEasing)
-            )
-        }
-        launch { shine.animateTo(if (pressed) 1f else 0f, tween(240)) }
+    private fun addFooter() {
+        addView(label("ORIGINAL LIQUID GLASS ENGINE  •  QWEA0", 9f, 0xBFFFFFFF.toInt(), true).apply {
+            gravity = Gravity.CENTER
+            textAlignment = TEXT_ALIGNMENT_CENTER
+        }, LayoutParams(LayoutParams.MATCH_PARENT, dp(28), Gravity.BOTTOM).apply {
+            bottomMargin = dp(10)
+        })
     }
-    Box(
-        Modifier.size(290.dp, 82.dp)
-            .graphicsLayer { scaleX = scale.value; scaleY = scale.value }
-            .shadow(
-                18.dp,
-                RoundedCornerShape(41.dp),
-                ambientColor = Color.Black.copy(.38f),
-                spotColor = Color.Black.copy(.50f)
-            )
-            .clip(RoundedCornerShape(41.dp))
-            .pointerInput(Unit) {
-                detectTapGestures(onPress = {
-                    pressed = true
-                    tryAwaitRelease()
-                    pressed = false
-                })
+
+    private fun createGlass(radiusDp: Int, heightDp: Int): LiquidGlassView {
+        return LiquidGlassView(context).apply {
+            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, dp(heightDp))
+            enableDynamicBackground = true
+            useShaderPipeline = true
+            material = GlassMaterial.REGULAR
+            cornerRadius = dp(radiusDp).toFloat()
+            refractionHeight = refraction
+            bevelWidth = bevel
+            refractionFalloff = 2f
+            dispersionStrength = dispersion / 100f
+            enableSensorHighlight = true
+            enableAdaptiveTint = true
+            enableEdgeHighlight = true
+            enableBackdropBlur = true
+            blurAmount = 0.045f
+            saturation = 145f
+            enablePressEffect = true
+            pressScale = 0.975f
+            elevation = dp(8).toFloat()
+            lensViews.add(this)
+        }
+    }
+
+    private fun parameter(
+        title: String,
+        min: Int,
+        max: Int,
+        initial: Int,
+        onChanged: (Int) -> Unit
+    ): View {
+        val block = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        val row = LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        row.addView(label(title, 12f, 0xF2FFFFFF.toInt(), false), LinearLayout.LayoutParams(0, dp(25), 1f))
+        val value = label(initial.toString(), 12f, Color.WHITE, true).apply {
+            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+        }
+        row.addView(value, LinearLayout.LayoutParams(dp(42), dp(25)))
+        block.addView(row)
+        val seek = SeekBar(context).apply {
+            this.max = max - min
+            progress = initial - min
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+            thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0x55FFFFFF)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    val current = progress + min
+                    value.text = current.toString()
+                    onChanged(current)
+                }
+                override fun onStartTrackingTouch(bar: SeekBar?) = Unit
+                override fun onStopTrackingTouch(bar: SeekBar?) = Unit
+            })
+        }
+        block.addView(seek, LayoutParams(LayoutParams.MATCH_PARENT, dp(34)))
+        return block
+    }
+
+    private fun toggleRow(title: String, initial: Boolean, onChanged: (Boolean) -> Unit): View {
+        val row = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(34)
+        }
+        row.addView(label(title, 12f, 0xF2FFFFFF.toInt(), false), LinearLayout.LayoutParams(0, dp(34), 1f))
+        val toggle = android.widget.Switch(context).apply {
+            isChecked = initial
+            buttonTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+            setOnCheckedChangeListener { _, checked -> onChanged(checked) }
+        }
+        row.addView(toggle)
+        return row
+    }
+
+    private fun label(textValue: String, size: Float, color: Int, bold: Boolean): TextView =
+        TextView(context).apply {
+            text = textValue
+            textSize = size
+            setTextColor(color)
+            typeface = if (bold) Typeface.create("sans-serif-medium", Typeface.NORMAL) else Typeface.create("sans-serif", Typeface.NORMAL)
+            includeFontPadding = false
+        }
+}
+
+private object ImageViewCompat {
+    fun wallpaper(context: Context): android.widget.ImageView =
+        android.widget.ImageView(context).apply {
+            setImageResource(R.drawable.wallpaper)
+            scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+            contentDescription = null
+        }
+}
+
+private class BackdropDetails(context: Context) : View(context) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val colors = intArrayOf(
+        0xFF8D6BB7.toInt(), 0xFF3D789D.toInt(), 0xFFD17D88.toInt(),
+        0xFFDBA75C.toInt(), 0xFF557D9B.toInt(), 0xFF9673A8.toInt()
+    )
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val density = resources.displayMetrics.density
+        val size = 42f * density
+        val gap = 13f * density
+        val top = 0.47f * height
+        for (row in 0..2) {
+            for (column in 0..5) {
+                val left = 18f * density + column * (size + gap)
+                val y = top + row * (size + gap)
+                paint.color = colors[(row * 3 + column) % colors.size]
+                canvas.drawRoundRect(left, y, left + size, y + size, 13f * density, 13f * density, paint)
+                paint.color = 0x66FFFFFF
+                paint.textSize = 19f * density
+                paint.textAlign = Paint.Align.CENTER
+                canvas.drawText(listOf("✦", "◈", "●", "⌁", "◇", "◎")[(row + column) % 6],
+                    left + size / 2f, y + size * .64f, paint)
             }
-            .liquidGlass()
-    ) {
-        Row(Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterVertically) {
-            androidx.compose.material3.Text("▶", color = Color.White.copy(.94f), fontSize = 25.sp)
-            Spacer(Modifier.width(13.dp))
-            androidx.compose.material3.Text(
-                "Liquid Glass",
-                color = Color.White.copy(.96f),
-                fontSize = 18.sp,
-                fontWeight = FontWeight.SemiBold
-            )
         }
-        if (shine.value > 0f) {
-            Canvas(Modifier.fillMaxSize()) {
-                drawRoundRect(
-                    Color.White.copy(.30f * shine.value),
-                    style = Stroke(2.dp.toPx()),
-                    cornerRadius = CornerRadius(size.height / 2)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun GlassCard() {
-    Box(
-        Modifier.size(290.dp, 132.dp)
-            .shadow(16.dp, RoundedCornerShape(30.dp))
-            .clip(RoundedCornerShape(30.dp))
-            .liquidGlass(stronger = true)
-    ) {
-        Column(
-            Modifier.fillMaxSize().padding(22.dp),
-            verticalArrangement = Arrangement.Center
-        ) {
-            androidx.compose.material3.Text(
-                "Depth surface",
-                color = Color.White.copy(.90f),
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Medium
-            )
-            Spacer(Modifier.height(7.dp))
-            androidx.compose.material3.Text(
-                "Soft refraction, edge highlight and layered illumination.",
-                color = Color.White.copy(.58f),
-                fontSize = 13.sp,
-                lineHeight = 19.sp
-            )
-        }
-    }
-}
-
-private fun Modifier.liquidGlass(stronger: Boolean = false): Modifier = drawWithCache {
-    val r = size.minDimension / 2f
-    val fill = Brush.linearGradient(
-        listOf(
-            Color.White.copy(if (stronger) .30f else .24f),
-            Color.White.copy(.10f),
-            Color.White.copy(if (stronger) .11f else .055f)
-        ),
-        Offset.Zero,
-        Offset(size.width, size.height)
-    )
-    val edge = Brush.linearGradient(
-        listOf(Color.White.copy(.78f), Color.White.copy(.20f), Color.Black.copy(.18f)),
-        Offset.Zero,
-        Offset(0f, size.height)
-    )
-    onDrawWithContent {
-        drawContent()
-        drawRoundRect(fill, cornerRadius = CornerRadius(r))
-        val sheen = Path().apply {
-            moveTo(size.width * .10f, size.height * .27f)
-            quadraticBezierTo(
-                size.width * .35f,
-                size.height * .04f,
-                size.width * .72f,
-                size.height * .12f
-            )
-        }
-        drawPath(sheen, Color.White.copy(.22f), style = Stroke(1.2.dp.toPx()))
-        drawRoundRect(edge, cornerRadius = CornerRadius(r), style = Stroke(1.35.dp.toPx()))
     }
 }
