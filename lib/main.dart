@@ -7,6 +7,13 @@ const _ink = Color(0xFF10131D);
 const _muted = Color(0xFFB8C0D2);
 const _glassChannel = MethodChannel('liquid_glass/controls');
 
+const _scenePalettes = <List<Color>>[
+  [Color(0xFF1A2541), Color(0xFF171B2B), Color(0xFF10131D)],
+  [Color(0xFF48263D), Color(0xFF302137), Color(0xFF17131D)],
+  [Color(0xFF123B52), Color(0xFF172C42), Color(0xFF101923)],
+  [Color(0xFF34234F), Color(0xFF251E3B), Color(0xFF12131F)],
+];
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const LiquidGlassApp());
@@ -89,7 +96,7 @@ class _GlassLabScreenState extends State<GlassLabScreen> {
     return Scaffold(
       body: Stack(
         children: [
-          const Positioned.fill(child: _Backdrop()),
+          Positioned.fill(child: _Backdrop(scene: _scene)),
           SafeArea(
             bottom: false,
             child: CustomScrollView(
@@ -487,7 +494,7 @@ class _GlassLabScreenState extends State<GlassLabScreen> {
               thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
             ),
             child: Slider(
-              value: value.clamp(min, max),
+              value: value.clamp(min, max).toDouble(),
               min: min, max: max,
               onChanged: onChanged,
             ),
@@ -602,11 +609,7 @@ class _Backdrop extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [
-                Color(0xFF1A2541),
-                Color(0xFF171B2B),
-                Color(0xFF10131D),
-              ],
+              colors: _scenePalettes[scene],
             ),
           ),
         ),
