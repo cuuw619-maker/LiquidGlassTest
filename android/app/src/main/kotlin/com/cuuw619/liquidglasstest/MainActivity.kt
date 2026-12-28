@@ -21,7 +21,7 @@ class MainActivity : FlutterActivity() {
 
         flutterEngine.platformViewsController.registry.registerViewFactory(
             "liquid_glass/native_view",
-            LiquidGlassFactory { id, view -> glassViews[id] = view }
+            LiquidGlassFactory(\n                onCreated = { id, view -> glassViews[id] = view },\n                onDisposed = { id -> glassViews.remove(id) }\n            )
         )
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "liquid_glass/controls")
@@ -98,7 +98,7 @@ private class LiquidGlassFactory(
         onCreated(viewId, glass)
         return object : PlatformView {
             override fun getView(): View = glass
-            override fun dispose() { }
+            override fun dispose() { onDisposed(viewId) }
         }
     }
 }
