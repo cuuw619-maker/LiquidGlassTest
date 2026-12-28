@@ -53,6 +53,6 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.core:core-ktx:1.15.0")
-    implementation("com.github.QWEA0:liquidglass:2.0.11")
+    implementation("com.github.QWEA0:liquidglass:v2.0.11")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
